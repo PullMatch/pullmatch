@@ -20,6 +20,9 @@ export default function Home() {
           >
             Install on GitHub — Free
           </a>
+          <a href="/installed" className={styles.ctaSecondary}>
+            Already installed? Next steps &rarr;
+          </a>
           <a href="#how-it-works" className={styles.ctaSecondary}>
             See how it works &darr;
           </a>
@@ -44,7 +47,12 @@ export default function Home() {
           <article className={styles.card}>
             <div className={styles.stepNumber}>1</div>
             <h3>Install the GitHub App</h3>
-            <p>One click. No config files, no tokens, no YAML.</p>
+            <p>
+              <a href="https://github.com/apps/pullmatch/installations/new">
+                Connect PullMatch to your repo
+              </a>{" "}
+              in one click.
+            </p>
           </article>
           <article className={styles.card}>
             <div className={styles.stepNumber}>2</div>
@@ -149,6 +157,9 @@ export default function Home() {
             className={styles.ctaPrimary}
           >
             Install on GitHub — Free
+          </a>
+          <a href="/installed" className={styles.ctaSecondary}>
+            I already installed it
           </a>
           <a href="#how-it-works" className={styles.ctaSecondary}>
             See how it looks first
