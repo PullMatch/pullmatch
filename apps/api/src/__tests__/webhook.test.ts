@@ -213,11 +213,19 @@ describe('createWebhookRouter', () => {
     assert.ok(response.headers.get('x-pullmatch-request-id'));
   });
 
-  it('handles installation.created without running analysis fetches', async () => {
+  it('handles installation.created and posts onboarding welcome issue', async () => {
+    process.env.GITHUB_TOKEN_WRITE = 'token-for-tests';
     const fetchCalls: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL) => {
-      fetchCalls.push(String(input));
-      return new Response('unexpected call', { status: 500 });
+      const url = String(input);
+      fetchCalls.push(url);
+      if (url.includes('/repos/acme/pullmatch/issues')) {
+        return new Response(JSON.stringify({ id: 1 }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(`Unexpected URL in test: ${url}`, { status: 500 });
     }) as FetchLike;
 
     const response = await sendWebhookRequest({
@@ -228,7 +236,9 @@ describe('createWebhookRouter', () => {
 
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
-    assert.equal(fetchCalls.length, 0);
+    await waitFor(() => fetchCalls.length > 0);
+    assert.equal(fetchCalls.length, 1);
+    assert.ok(fetchCalls[0].includes('/repos/acme/pullmatch/issues'));
     assert.ok(response.headers.get('x-pullmatch-request-id'));
   });
 
@@ -254,16 +264,13 @@ describe('createWebhookRouter', () => {
   it('posts onboarding welcome comment only once on first PR opened after install', async () => {
     process.env.GITHUB_TOKEN_WRITE = 'token-for-tests';
 
-    const installationResponse = await sendWebhookRequest({
-      secret: 'test-secret',
-      eventName: 'installation',
-      payload: JSON.stringify(makeInstallationPayload('created')),
-    });
-    assert.equal(installationResponse.status, 200);
-
     const postedBodies: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.endsWith('/repos/acme/pullmatch/issues') && init?.method === 'POST') {
+        // Force install issue creation to fail so PR welcome comment fallback path is exercised.
+        return new Response('forbidden', { status: 403 });
+      }
       if (url.includes('/pulls/') && url.includes('/files')) {
         return Response.json([{ filename: 'src/matcher.ts', status: 'modified' }]);
       }
@@ -292,6 +299,13 @@ describe('createWebhookRouter', () => {
       }
       return new Response(`Unexpected URL in test: ${url}`, { status: 500 });
     }) as FetchLike;
+
+    const installationResponse = await sendWebhookRequest({
+      secret: 'test-secret',
+      eventName: 'installation',
+      payload: JSON.stringify(makeInstallationPayload('created')),
+    });
+    assert.equal(installationResponse.status, 200);
 
     const firstPrResponse = await sendWebhookRequest({
       secret: 'test-secret',

@@ -31,6 +31,7 @@ import {
   buildExpertiseMap,
   recordReviewOutcome,
   postWelcomeComment as postWelcomeRepoComment,
+  createWelcomeIssue,
   type StatsCollector,
 } from '@pullmatch/shared';
 import type { ExpertiseMap, TokenResolverConfig, ReviewAction, TeamResolutionResult } from '@pullmatch/shared';
@@ -463,6 +464,34 @@ export function createWebhookRouter(webhookSecret: string, statsCollector?: Stat
 
     if (parsed.action === 'created') {
       rememberInstallationForRepos(parsed.installationId, parsed.repos, true);
+      for (const repo of parsed.repos) {
+        createWelcomeIssue(parsed.installationId, repo, tokenConfig)
+          .then(() => {
+            markWelcomeCommentPosted(repo);
+            logger.info('Posted onboarding welcome issue', {
+              deliveryId: id,
+              repo,
+              installationId: parsed.installationId,
+            });
+            trackEvent({
+              name: 'comment_posted',
+              requestId: id,
+              properties: {
+                repo,
+                mode: 'onboarding_issue',
+                installationId: parsed.installationId,
+              },
+            }, statsCollector);
+          })
+          .catch((err) => {
+            logger.warn('Failed to post onboarding welcome issue', {
+              deliveryId: id,
+              repo,
+              installationId: parsed.installationId,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      }
     } else {
       forgetInstallationForRepos(parsed.repos);
     }

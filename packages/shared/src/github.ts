@@ -209,6 +209,50 @@ export async function postWelcomeComment(
   await postPRComment(repoParts.owner, repoParts.repo, prNumber, body, token);
 }
 
+export async function createWelcomeIssue(
+  installationId: number | undefined,
+  repoFullName: string,
+  tokenConfig: TokenResolverConfig
+): Promise<void> {
+  const repoParts = splitRepoFullName(repoFullName);
+  if (!repoParts) {
+    throw new Error(`Invalid repo full name: ${repoFullName}`);
+  }
+
+  const token = await resolveInstallationToken(installationId, tokenConfig);
+  if (!token) {
+    throw new Error(`Unable to resolve GitHub token for welcome issue in ${repoFullName}`);
+  }
+
+  const body = [
+    '<!-- pullmatch-welcome -->',
+    'Thanks for installing PullMatch.',
+    '',
+    'PullMatch analyzes pull requests and suggests the best reviewers based on contributor history and code ownership signals.',
+    '',
+    '### Next steps',
+    '1. Open or update a PR and PullMatch will post reviewer recommendations automatically.',
+    '2. Optionally add a `.pullmatch.yml` config file in your repo root to customize behavior.',
+    '3. Review docs:',
+    '   - Getting started: https://github.com/PullMatch/pullmatch/blob/main/docs/getting-started.md',
+    '   - Configuration: https://github.com/PullMatch/pullmatch/blob/main/docs/configuration.md',
+  ].join('\n');
+
+  const url = `${GITHUB_API}/repos/${repoParts.owner}/${repoParts.repo}/issues`;
+  const res = await githubFetch(url, {
+    method: 'POST',
+    headers: { ...headers(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Welcome to PullMatch',
+      body,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`GitHub API error ${res.status} posting welcome issue: ${await res.text()}`);
+  }
+}
+
 export async function findExistingComment(
   owner: string,
   repo: string,
