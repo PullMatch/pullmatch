@@ -8,7 +8,7 @@ import {
   postPRComment,
   requestReviewers,
   getOpenReviewCounts,
-  loadRepoConfig,
+  loadRepoConfigWithValidation,
   filterIgnoredFiles,
   matcherOptionsFromConfig,
   fetchCodeowners,
@@ -171,8 +171,8 @@ async function runAnalysisPipeline(
   }
 
   // 1. Load repo config (.pullmatch.yml)
-  const config = await loadRepoConfig(event.owner, event.repoName, githubToken);
-  logger.info('Repo config loaded', { pr: event.prNumber, ignore: config.ignore.length, reviewerCount: config.reviewers.count });
+  const { config, warnings: configWarnings } = await loadRepoConfigWithValidation(event.owner, event.repoName, githubToken);
+  logger.info('Repo config loaded', { pr: event.prNumber, ignore: config.ignore.length, reviewerCount: config.reviewers.count, configWarnings: configWarnings.length });
 
   // 2. Fetch changed files
   const prFiles = await fetchPRFiles(event.owner, event.repoName, event.prNumber, githubToken);
@@ -312,6 +312,7 @@ async function runAnalysisPipeline(
     briefs,
     expertiseMap,
     degradationNotes,
+    configWarnings,
     footerNotes,
   });
   const existingCommentId = await findExistingComment(event.owner, event.repoName, event.prNumber, githubToken);

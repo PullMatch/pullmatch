@@ -15,6 +15,7 @@ interface FormatReviewerCommentParams {
   briefs?: Map<string, ContextBrief>;
   expertiseMap?: ExpertiseMap;
   degradationNotes?: string[];
+  configWarnings?: string[];
   footerNotes?: string[];
 }
 
@@ -23,7 +24,7 @@ function quoteLines(markdown: string): string[] {
 }
 
 export function formatReviewerComment(params: FormatReviewerCommentParams): string {
-  const { title, recommendations, briefs, expertiseMap, degradationNotes = [], footerNotes = [] } = params;
+  const { title, recommendations, briefs, expertiseMap, degradationNotes = [], configWarnings = [], footerNotes = [] } = params;
 
   const lines: string[] = [
     PULLMATCH_MARKER,
@@ -54,6 +55,18 @@ export function formatReviewerComment(params: FormatReviewerCommentParams): stri
 
   if (recommendations.length === 0) {
     lines.push('No confident reviewer candidates were found for this PR yet.');
+    lines.push('');
+  }
+
+  if (configWarnings.length > 0) {
+    lines.push('<details>');
+    lines.push('<summary>:warning: Configuration warnings in <code>.pullmatch.yml</code></summary>');
+    lines.push('');
+    for (const warning of configWarnings) {
+      lines.push(`- ${warning}`);
+    }
+    lines.push('');
+    lines.push('</details>');
     lines.push('');
   }
 

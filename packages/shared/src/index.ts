@@ -32,8 +32,8 @@ export { getTeamMembers, parseCodeownersTeams, resolveTeamOwnership, fetchCodeow
 export type { TeamMember, TeamResolutionResult } from './teams.ts';
 export { resolveInstallationToken, clearTokenCache, getTokenCacheSize } from './github-app-auth.ts';
 export type { TokenResolverConfig } from './github-app-auth.ts';
-export { loadRepoConfig, parseRepoConfig, filterIgnoredFiles, DEFAULT_CONFIG } from './config.ts';
-export type { RepoConfig, ReviewerConfig, ReviewerWeights, NotificationsConfig, SlackConfig } from './config.ts';
+export { loadRepoConfig, loadRepoConfigWithValidation, parseRepoConfig, validateConfig, filterIgnoredFiles, DEFAULT_CONFIG } from './config.ts';
+export type { RepoConfig, ReviewerConfig, ReviewerWeights, NotificationsConfig, SlackConfig, ConfigValidationResult } from './config.ts';
 export { formatSlackMessage, sendSlackNotification } from './slack.ts';
 export type { SlackMessage, SlackPREvent, SlackReviewer } from './slack.ts';
 export { parseInstallationEvent, parseInstallationRepositoriesEvent, formatInstallationLog } from './installations.ts';
