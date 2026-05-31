@@ -7,6 +7,8 @@
  * Optional:
  *   STATS_API_KEY=xxx   — also verify the /stats endpoint
  *   TIMEOUT_MS=5000     — per-request timeout (default 5000)
+ *   TEST_REPO=owner/repo — trigger a real PR analysis on a test repo (requires GITHUB_TOKEN)
+ *   TEST_PR=123          — PR number to re-analyze on TEST_REPO (required with TEST_REPO)
  */
 
 import { createHmac } from 'node:crypto';
@@ -19,6 +21,8 @@ const DEPLOY_URL = (process.env.DEPLOY_URL ?? '').replace(/\/+$/, '');
 const WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET ?? '';
 const STATS_API_KEY = process.env.STATS_API_KEY ?? '';
 const TIMEOUT_MS = Number(process.env.TIMEOUT_MS) || 5_000;
+const TEST_REPO = process.env.TEST_REPO ?? '';
+const TEST_PR = process.env.TEST_PR ?? '';
 
 if (!DEPLOY_URL) {
   console.error('ERROR: DEPLOY_URL is required.\n');
@@ -227,6 +231,95 @@ async function checkStats(): Promise<void> {
   }
 }
 
+async function checkRealPR(): Promise<void> {
+  if (!TEST_REPO || !TEST_PR) {
+    console.log('  - real-pr: SKIPPED (TEST_REPO and TEST_PR not set)');
+    return;
+  }
+
+  const [owner, repo] = TEST_REPO.split('/');
+  if (!owner || !repo) {
+    record('real-pr', false, 'TEST_REPO must be in owner/repo format');
+    return;
+  }
+
+  const ghToken = process.env.GITHUB_TOKEN ?? '';
+  if (!ghToken) {
+    record('real-pr', false, 'GITHUB_TOKEN required for real PR analysis');
+    return;
+  }
+
+  try {
+    const prRes = await timedFetch(
+      `https://api.github.com/repos/${owner}/${repo}/pulls/${TEST_PR}`,
+      { headers: { Authorization: `token ${ghToken}`, Accept: 'application/vnd.github.v3+json' } },
+    );
+
+    if (prRes.status !== 200) {
+      record('real-pr', false, `GitHub API returned ${prRes.status} for PR #${TEST_PR}`);
+      return;
+    }
+
+    const pr = (await prRes.json()) as {
+      number: number;
+      title: string;
+      user: { login: string };
+      head: { ref: string; sha: string };
+      base: { ref: string };
+      diff_url: string;
+      html_url: string;
+    };
+
+    const payload = JSON.stringify({
+      action: 'opened',
+      number: pr.number,
+      pull_request: {
+        number: pr.number,
+        title: pr.title,
+        user: { login: pr.user.login },
+        head: { ref: pr.head.ref, sha: pr.head.sha },
+        base: { ref: pr.base.ref },
+        diff_url: pr.diff_url,
+        html_url: pr.html_url,
+      },
+      repository: {
+        full_name: `${owner}/${repo}`,
+        name: repo,
+        owner: { login: owner },
+      },
+    });
+
+    const signature = signPayload(WEBHOOK_SECRET, payload);
+
+    const res = await timedFetch(`${DEPLOY_URL}/webhook`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-hub-signature-256': signature,
+        'x-github-event': 'pull_request',
+        'x-github-delivery': `e2e-real-pr-${Date.now()}`,
+      },
+      body: payload,
+    });
+
+    if (res.status !== 200) {
+      const text = await res.text().catch(() => '');
+      record('real-pr', false, `HTTP ${res.status}: ${text.slice(0, 200)}`);
+      return;
+    }
+
+    const body = (await res.json()) as Record<string, unknown>;
+    if (body.ok !== true) {
+      record('real-pr', false, `Response: ${JSON.stringify(body).slice(0, 200)}`);
+      return;
+    }
+
+    record('real-pr', true, `Triggered analysis for ${owner}/${repo}#${TEST_PR}`);
+  } catch (err) {
+    record('real-pr', false, errorMessage(err));
+  }
+}
+
 function errorMessage(err: unknown): string {
   if (err instanceof Error) {
     if (err.name === 'AbortError') return `Timeout after ${TIMEOUT_MS}ms`;
@@ -246,6 +339,7 @@ async function main(): Promise<void> {
   await checkWebhook();
   await checkWebhookBadSignature();
   await checkStats();
+  await checkRealPR();
 
   const passed = results.filter((r) => r.passed).length;
   const failed = results.filter((r) => !r.passed).length;
