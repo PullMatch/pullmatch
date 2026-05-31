@@ -306,6 +306,9 @@ async function runAnalysisPipeline(
   }
 
   // 9. Format comment and create or update (dedup on synchronize)
+  const feedbackUrl = process.env.PULLMATCH_PUBLIC_URL
+    ? `${process.env.PULLMATCH_PUBLIC_URL}/api/feedback`
+    : undefined;
   const comment = formatReviewerComment({
     title: event.title,
     recommendations,
@@ -313,6 +316,9 @@ async function runAnalysisPipeline(
     expertiseMap,
     degradationNotes,
     footerNotes,
+    feedbackUrl,
+    repo: event.repo,
+    prNumber: event.prNumber,
   });
   const existingCommentId = await findExistingComment(event.owner, event.repoName, event.prNumber, githubToken);
 

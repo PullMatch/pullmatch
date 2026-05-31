@@ -46,3 +46,5 @@ export { classifyFile, buildExpertiseMap, formatExpertiseTag } from './expertise
 export type { ExpertiseMap, ExpertiseDomain } from './expertise.ts';
 export { recordReviewOutcome, getReviewStats, getOutcomesForPR, clearReviewStore } from './review-tracker.ts';
 export type { ReviewAction, ReviewOutcome, ReviewerStats } from './review-tracker.ts';
+export { FeedbackCollector } from './feedback.ts';
+export type { FeedbackType, FeedbackEntry, FeedbackStats } from './feedback.ts';

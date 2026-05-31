@@ -16,6 +16,9 @@ interface FormatReviewerCommentParams {
   expertiseMap?: ExpertiseMap;
   degradationNotes?: string[];
   footerNotes?: string[];
+  feedbackUrl?: string;
+  repo?: string;
+  prNumber?: number;
 }
 
 function quoteLines(markdown: string): string[] {
@@ -23,7 +26,7 @@ function quoteLines(markdown: string): string[] {
 }
 
 export function formatReviewerComment(params: FormatReviewerCommentParams): string {
-  const { title, recommendations, briefs, expertiseMap, degradationNotes = [], footerNotes = [] } = params;
+  const { title, recommendations, briefs, expertiseMap, degradationNotes = [], footerNotes = [], feedbackUrl, repo, prNumber } = params;
 
   const lines: string[] = [
     PULLMATCH_MARKER,
@@ -69,6 +72,15 @@ export function formatReviewerComment(params: FormatReviewerCommentParams): stri
     for (const note of footerNotes) {
       lines.push(`- ${note}`);
     }
+    lines.push('');
+  }
+
+  // Feedback section
+  if (feedbackUrl && repo && prNumber) {
+    const helpfulLink = `${feedbackUrl}?repo=${encodeURIComponent(repo)}&pr=${prNumber}&type=helpful`;
+    const notHelpfulLink = `${feedbackUrl}?repo=${encodeURIComponent(repo)}&pr=${prNumber}&type=not_helpful`;
+    lines.push('---');
+    lines.push(`Were these suggestions helpful? [👍 Yes](${helpfulLink}) · [👎 No](${notHelpfulLink})`);
     lines.push('');
   }
 

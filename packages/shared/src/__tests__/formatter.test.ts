@@ -47,6 +47,29 @@ describe('formatReviewerComment', () => {
     assert.ok(output.includes('### @alice (score: 91) — API specialist, 9 commit(s)'));
   });
 
+  it('includes feedback links when feedbackUrl is provided', () => {
+    const output = formatReviewerComment({
+      title: 'Add tests',
+      recommendations: [{ login: 'bob', score: 70, reasons: ['Owns test infra'] }],
+      feedbackUrl: 'https://pullmatch.example.com/api/feedback',
+      repo: 'acme/app',
+      prNumber: 42,
+    });
+
+    assert.ok(output.includes('Were these suggestions helpful?'));
+    assert.ok(output.includes('https://pullmatch.example.com/api/feedback?repo=acme%2Fapp&pr=42&type=helpful'));
+    assert.ok(output.includes('https://pullmatch.example.com/api/feedback?repo=acme%2Fapp&pr=42&type=not_helpful'));
+  });
+
+  it('omits feedback links when feedbackUrl is not provided', () => {
+    const output = formatReviewerComment({
+      title: 'Add tests',
+      recommendations: [{ login: 'bob', score: 70, reasons: ['Owns test infra'] }],
+    });
+
+    assert.ok(!output.includes('Were these suggestions helpful?'));
+  });
+
   it('renders degradation and footer notes', () => {
     const output = formatReviewerComment({
       title: 'Improve resilience',

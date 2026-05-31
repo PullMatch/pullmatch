@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { StatsCollector } from '@pullmatch/shared';
+import { StatsCollector, FeedbackCollector } from '@pullmatch/shared';
+import type { FeedbackType } from '@pullmatch/shared';
 import { createWebhookRouter } from './webhook.ts';
 import { logger } from './logger.ts';
 import { errorMiddleware, getOperationalState, requireStatsAuth } from './observability.ts';
@@ -36,6 +37,7 @@ logger.info('Starting PullMatch API', {
 // --- App setup ---
 const app = new Hono();
 const statsCollector = new StatsCollector(20);
+const feedbackCollector = new FeedbackCollector();
 const startedAt = Date.now();
 
 app.onError(errorMiddleware);
@@ -76,6 +78,27 @@ app.get('/stats', (c) => {
 
 app.get('/api/stats', (c) => c.json(statsCollector.getStats()));
 app.get('/api/recent', (c) => c.json(statsCollector.getRecent()));
+
+app.get('/api/feedback', (c) => {
+  const repo = c.req.query('repo');
+  const prStr = c.req.query('pr');
+  const type = c.req.query('type') as FeedbackType | undefined;
+
+  // If query params present, record feedback (link click from PR comment)
+  if (repo && prStr && type) {
+    const prNumber = parseInt(prStr, 10);
+    if (isNaN(prNumber) || (type !== 'helpful' && type !== 'not_helpful')) {
+      return c.json({ error: 'Invalid parameters' }, 400);
+    }
+    feedbackCollector.record(repo, prNumber, type);
+    return c.json({ ok: true, message: `Feedback recorded: ${type}` });
+  }
+
+  // Otherwise return aggregated stats
+  return c.json(feedbackCollector.getStats());
+});
+
+app.get('/api/feedback/recent', (c) => c.json(feedbackCollector.getRecent()));
 
 const webhookRouter = createWebhookRouter(webhookSecret, statsCollector);
 app.route('/', webhookRouter);
