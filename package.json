@@ -6,6 +6,7 @@
   "description": "PullMatch — the intelligence layer for software decisions",
   "scripts": {
     "validate:match": "node --experimental-strip-types scripts/validate-match.ts",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test"
   }
 }
